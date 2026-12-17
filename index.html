@@ -5,14 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="no-referrer">
-    <meta name="theme-color" content="#20271f">
+    <meta name="theme-color" content="#073e43">
     <script>
-      let theme = 'dark'
+      let theme = 'light'
       try {
-        if (localStorage.getItem('wedding-theme') === 'light') theme = 'light'
+        if (localStorage.getItem('wedding-theme') === 'dark') theme = 'dark'
       } catch { /* Use the default theme when storage is unavailable. */ }
       document.documentElement.dataset.theme = theme
-      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#20271f' : '#f5f2e9'
+      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#073e43' : '#ffffff'
     </script>
     <meta name="description" content="Jacopo e Agnese si sposano. Tutte le informazioni per festeggiare insieme.">
     <title>Jacopo & Agnese — Ci sposiamo</title>

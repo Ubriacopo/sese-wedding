@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import {onMounted, onUnmounted, ref} from 'vue'
+import { ref } from 'vue'
 import PresenceForm from './components/PresenceForm.vue'
 import GuestCredits from './components/GuestCredits.vue'
-import CinemaIntro from './components/CinemaIntro.vue'
-import CinemaPoster from './components/CinemaPoster.vue'
-import UpcomingMovies from './components/UpcomingMovies.vue'
-import HollywoodLights from './components/HollywoodLights.vue'
-import {wedding} from './content/wedding'
+import Sprout from './components/Sprout.vue'
+import Passport from './components/Passport.vue'
+import { found, showPassport } from './hunt'
+import { stops } from './content/passport'
+import Miyajima from './components/Miyajima.vue'
+import Keepsake from './components/Keepsake.vue'
+import { wedding } from './content/wedding'
 import faqs from './content/faqs.json'
 
 const isDark = ref(document.documentElement.dataset.theme !== 'light')
@@ -15,15 +17,13 @@ function toggleTheme() {
   isDark.value = !isDark.value
   const theme = isDark.value ? 'dark' : 'light'
   document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark.value ? '#20271f' : '#f5f2e9')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark.value ? '#073e43' : '#ffffff')
   try {
     localStorage.setItem('wedding-theme', theme)
   } catch { /* The theme still works without storage. */
   }
 }
 
-const activeSection = ref(window.location.hash)
-const navigationOnDark = ref(false)
 const giftCopyStatus = ref('')
 const ibanInput = ref<HTMLInputElement>()
 
@@ -39,306 +39,152 @@ async function copyGiftIban() {
   }
 }
 
+
+const menu = ref(false)
+const menuButton = ref<HTMLButtonElement>()
+function closeMenuOnExit(event: FocusEvent) {
+  if (event.currentTarget instanceof HTMLElement && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) {
+    menu.value = false
+  }
+}
+
 const navigation = [
-  {href: '#titoli-di-coda', label: 'Titoli di coda'},
-  {href: '#giornata', label: 'La giornata'},
-  ...(wedding.upcomingMovies.length ? [{href: '#prossimamente', label: 'Prossimamente'}] : []),
-  {href: '#informazioni', label: 'Info utili'},
-  {href: '#domande', label: 'FAQ'},
-  {href: '#regalo', label: 'Un pensiero per noi'},
-  {href: '#presenza', label: 'Ci sarai? ↗'},
+  ['benvenuti', 'Benvenuti'],
+  ['passaporto', 'Passaporto'],
+  ['giornata', 'Programma'],
+  ['domande', 'FAQ'],
+  ['regalo', 'Regalo'],
+  ['presenza', 'Ci sarai?'],
 ]
-
-function updateActiveSection() {
-  activeSection.value = window.location.hash
-}
-
-let timelineObserver: IntersectionObserver | undefined
-let navigationFrame = 0
-let darkNavigationSurfaces: Element[] = []
-
-function updateNavigationContrast() {
-  if (navigationFrame) return
-  navigationFrame = requestAnimationFrame(() => {
-    navigationFrame = 0
-    const header = document.querySelector('.site-header')
-    if (!header) return
-    const midpoint = header.getBoundingClientRect().height / 2
-    navigationOnDark.value = darkNavigationSurfaces.some((surface) => {
-      const bounds = surface.getBoundingClientRect()
-      return bounds.top <= midpoint && bounds.bottom > midpoint
-    })
-  })
-}
-
-onMounted(() => {
-  window.addEventListener('hashchange', updateActiveSection)
-  darkNavigationSurfaces = Array.from(document.querySelectorAll('.guest-credits-section, .cinema-board, .cinema-foyer, .gift-wallpaper'))
-  window.addEventListener('scroll', updateNavigationContrast, {passive: true})
-  window.addEventListener('resize', updateNavigationContrast)
-  updateNavigationContrast()
-  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
-  if (motionPreference.matches || !('IntersectionObserver' in window)) return
-  timelineObserver = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue
-      if (!motionPreference.matches) {
-        entry.target.animate([
-          {opacity: 0.35, transform: 'translateY(16px)'},
-          {opacity: 1, transform: 'translateY(0)'},
-        ], {duration: 650, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)'})
-      }
-      timelineObserver?.unobserve(entry.target)
-    }
-  }, {threshold: 0.15})
-  document.querySelectorAll('.screening').forEach((entry) => timelineObserver?.observe(entry))
-})
-onUnmounted(() => {
-  timelineObserver?.disconnect()
-  window.removeEventListener('hashchange', updateActiveSection)
-  window.removeEventListener('scroll', updateNavigationContrast)
-  window.removeEventListener('resize', updateNavigationContrast)
-  cancelAnimationFrame(navigationFrame)
-})
-
-const label = 'text-[10px] font-medium uppercase tracking-[0.22em] text-olive'
 </script>
 
 <template>
-  <CinemaIntro />
-  <a href="#main"
-     class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-paper focus:p-4">Vai al
-    contenuto</a>
-  <header
-      :class="{'site-header-on-dark': navigationOnDark}"
-      class="site-header mx-auto flex max-w-7xl items-center gap-3 px-3 sm:gap-5 sm:px-8">
-    <a href="#" aria-label="Jacopo e Agnese, inizio" class="shrink-0 font-serif text-xl italic">j<span
-        class="px-1 text-olive">&</span>a</a>
-    <nav aria-label="Navigazione principale" class="min-w-0 flex-1">
-      <ul class="flex snap-x snap-proximity gap-4 overflow-x-auto overscroll-x-contain px-1 text-xs sm:gap-6">
-        <li v-for="link in navigation" :key="link.href" class="shrink-0 snap-start">
-          <a :href="link.href" :aria-current="activeSection === link.href ? 'location' : undefined"
-             class="flex min-h-11 items-center whitespace-nowrap underline-offset-8 transition-colors focus-visible:outline-offset-2 motion-reduce:transition-none"
-             :class="activeSection === link.href ? 'text-olive underline' : 'hover:text-olive hover:underline'">
-            {{ link.label }}
-          </a>
-        </li>
-      </ul>
-    </nav>
-    <button type="button" class="theme-toggle" :aria-pressed="isDark" aria-label="Tema scuro" @click="toggleTheme">
-      <span aria-hidden="true">{{ isDark ? '◐' : '◑' }}</span><span class="hidden sm:inline">{{ isDark ? 'Luci accese' : 'Luci spente' }}</span>
-    </button>
-  </header>
-  <main id="main" class="[overflow-wrap:anywhere]">
-    <div class="hero-stage">
-    <section
-        class="cinema-poster mx-auto flex min-h-[560px] w-full max-w-7xl flex-col items-center justify-center px-4 py-16 text-center sm:min-h-[760px] sm:px-6 sm:py-24">
-      <div class="viewfinder-rec" aria-hidden="true"><span></span> REC</div>
-      <p :class="label" class="mb-10">Una storia d’amore · Un’unica prima</p>
-      <p class="mb-5 font-serif text-xl italic sm:text-2xl">{{ wedding.names }}</p>
-      <h1 class="font-serif text-[clamp(2.75rem,11.5vw,10rem)] leading-[0.95] tracking-[-0.065em]">Ci sposiamo<span
-          class="text-olive">.</span></h1>
-      <div class="mt-12 flex flex-col items-center gap-3 text-xs sm:flex-row sm:gap-6">
-        <span>{{ wedding.date || 'La data? Ve la diciamo presto.' }}</span>
-        <span aria-hidden="true" class="hidden text-olive sm:block">✳</span>
-        <span>{{ wedding.location || 'Il posto? Anche quello.' }}</span>
+  <a href="#main" class="sr-only focus:not-sr-only">Vai al contenuto</a>
+  <header class="sticky top-0 z-20 border-b border-line bg-paper"
+    @keydown.esc="menu = false; menuButton?.focus()"
+    @focusout="closeMenuOnExit">
+    <div class="mx-auto flex h-17 max-w-6xl items-center justify-between px-5 sm:px-10">
+      <a href="#main" class="font-serif text-3xl" aria-label="Inizio" @click="menu = false">J<i class="accent">&amp;</i>A</a>
+      <div class="flex items-center md:order-last">
+        <button class="flex min-h-11 items-center gap-1 px-2 text-xs" aria-haspopup="dialog"
+          :aria-label="'Caccia agli spiritelli, ' + found.length + ' di ' + stops.length + ' timbri'" @click="menu = false; showPassport = true">
+          <svg width="20" viewBox="0 0 32 32" stroke="currentColor" fill="#bad9a9" stroke-width="1.6" aria-hidden="true">
+            <path d="M16 27V18Q2 18 2 6Q15 6 16 18Q18 4 30 4Q29 18 16 18Z"/>
+          </svg>
+          {{ found.length }}/{{ stops.length }}
+        </button>
+        <button class="grid size-11 place-items-center" aria-label="Tema scuro" :aria-pressed="isDark" @click="toggleTheme">
+          <svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <g v-if="isDark">
+              <circle cx="12" cy="12" r="5"/>
+              <path v-for="i in 8" :key="i" :transform="`rotate(${i*45} 12 12)`" d="M12 1v2"/>
+            </g>
+            <path v-else d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/>
+          </svg>
+        </button>
+        <button ref="menuButton" class="size-11 md:hidden" aria-controls="links" :aria-expanded="menu" aria-label="Menu" @click="menu = !menu">
+          <svg width="24" class="mx-auto" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+            <path :d="menu ? 'M4 4L20 20M4 20L20 4' : 'M1 8H23M1 16H23'"/>
+          </svg>
+        </button>
       </div>
-      <div class="film-credit mt-12" aria-hidden="true"><span class="film-reel"></span><span>Una produzione<br>Jacopo &amp; Agnese</span>
-      </div>
-      <a href="#giornata"
-         class="mt-12 inline-flex min-h-11 items-center text-[10px] uppercase tracking-[0.2em] text-olive">Tutti i
-        dettagli <span
-            aria-hidden="true" class="ml-3">↓</span></a>
-    </section>
+      <nav id="links" :class="{ expanded: menu }" aria-label="Menu principale" @click="menu = false">
+        <a v-for="[id, title] in navigation" :key="id" :href="'#' + id">{{ title }}</a>
+      </nav>
     </div>
-    <section id="titoli-di-coda" aria-labelledby="guest-credits-title" class="guest-credits-section border-y border-line px-6 py-20 text-center sm:py-24">
-      <GuestCredits />
-      <div class="guest-credits-copy">
-        <p :class="label">Con la partecipazione di tutti voi</p>
-        <h2 id="guest-credits-title" class="mx-auto mt-6 max-w-2xl font-serif text-4xl leading-tight tracking-tight sm:text-5xl">Il nostro film più
-          bello.<br>Con voi, al nostro fianco.</h2>
-        <p class="mx-auto mt-7 max-w-lg text-sm leading-7 text-ink/75">Una giornata insieme alle persone a cui vogliamo
-          bene. Ci saranno un sì, qualcosa di buono da mangiare e tempo per festeggiare.</p>
+  </header>
+  <main id="main" class="text-center [overflow-wrap:anywhere]" @click="menu = false">
+    <section class="cover">
+      <Miyajima/>
+      <Sprout stop="castle" class="blossom-spirit"/>
+      <div class="opening relative">
+        <p class="eyebrow">Ci sposiamo</p>
+        <h1>{{ wedding.names.split('&')[0] }}<i class="accent">&amp;</i>{{ wedding.names.split('&')[1] }}</h1>
+        <p class="font-serif text-3xl sm:text-4xl">{{ wedding.date || 'Data in arrivo' }}</p>
+        <p class="mt-2 text-sm tracking-wider">{{ wedding.location || 'Luogo da confermare' }}</p>
+        <a href="#presenza" class="action">Conferma la presenza</a>
       </div>
+      <a class="absolute bottom-2 left-1/2 grid size-11 -translate-x-1/2 place-items-center rounded-full bg-paper/85" href="#benvenuti" aria-label="Scopri la nostra storia">↓</a>
     </section>
-    <div class="programme-wallpaper programme-projector">
-      <HollywoodLights />
-      <section id="giornata" class="mx-auto max-w-6xl px-6 py-16 sm:px-12 sm:py-32">
-        <div class="mobile-wallpaper-heading mb-8 flex flex-wrap items-end justify-between gap-6 sm:mb-14">
-          <div><p :class="label" class="mb-5">01 / La programmazione del giorno</p>
-            <h2 class="font-serif text-5xl tracking-tight sm:text-6xl">Oggi in sala</h2></div>
-          <p class="max-w-xs text-sm leading-6 text-ink/65">{{ wedding.date || 'La data sarà annunciata presto.' }}<br>Quattro
-            momenti, un’unica storia.</p>
+    <section id="benvenuti" class="page">
+      <p class="eyebrow">Miyajima · Giappone</p>
+      <h2>Benvenuti</h2>
+      <p class="mx-auto max-w-lg font-serif text-2xl leading-relaxed sm:text-3xl">{{ wedding.welcome }}</p>
+      <div class="mt-6 flex flex-wrap items-start justify-center gap-5">
+        <div class="relative">
+          <Sprout stop="comics" class="-top-6 left-2 -rotate-12"/>
+          <Keepsake kind="glasses" label="I Wayfarer" story="Jacopo può viaggiare leggero, purché abbia con sé i suoi Ray-Ban Wayfarer."/>
         </div>
-        <div class="programme-banner"><span>In cartellone</span><span>{{ wedding.names }} · Proiezione unica</span>
-        </div>
-        <ol class="screenings" aria-label="Programma della giornata">
-          <li v-for="(event, index) in wedding.events" :key="event.title" class="screening">
-            <article :aria-label="event.title">
-              <h3 class="font-serif text-2xl text-olive sm:hidden">{{ event.title }}</h3>
-              <CinemaPoster class="hidden sm:block" :title-id="`screening-${index}`" :title="event.title" :poster="event.poster"
-                            :tagline="event.tagline" :billing="wedding.names">
-                Atto {{ String(index + 1).padStart(2, '0') }} · Solo per questa prima
-              </CinemaPoster>
-              <dl class="screening-details">
-                <div>
-                  <dt>Inizio</dt>
-                  <dd>{{ event.time || 'Orario in arrivo' }}</dd>
-                </div>
-                <div>
-                  <dt>Sala</dt>
-                  <dd>{{ event.venue || wedding.location || 'Luogo da annunciare' }}<span v-if="event.address"
-                                                                                          class="mt-1 block font-normal">{{
-                      event.address
-                    }}</span></dd>
-                </div>
-              </dl>
-              <a v-if="event.mapsUrl" :href="event.mapsUrl" target="_blank" rel="noopener noreferrer"
-                 class="mt-4 inline-flex min-h-11 items-center border-b border-olive/50 text-xs hover:text-olive">Apri
-                la mappa ↗</a>
-            </article>
+        <Keepsake kind="pin" label="La spilla" story="Una spilla smaltata a forma di gatto per la collezione di Agnese."/>
+      </div>
+      <GuestCredits/>
+    </section>
+    <Passport/>
+    <section id="giornata" class="bg-panel">
+      <div class="page">
+        <p class="eyebrow">{{ wedding.date }}</p>
+        <h2>La giornata</h2>
+        <ol class="mx-auto max-w-md text-left">
+          <li v-for="(event, index) in wedding.events" :key="event.title" class="grid grid-cols-[28%_1fr] border-t border-line py-6">
+            <div class="relative font-serif text-2xl italic text-olive">
+              {{ event.time || 'A seguire' }}
+              <Sprout v-if="index === 1" stop="island" class="top-7 left-2"/>
+            </div>
+            <div>
+              <h3 class="font-serif text-3xl">{{ event.title }}</h3>
+              <p class="mt-1 text-sm">{{ event.venue || wedding.location || 'Luogo da confermare' }}</p>
+              <p class="text-sm">{{ event.address }}</p>
+              <a v-if="event.mapsUrl" :href="event.mapsUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center underline">Apri la mappa ↗</a>
+            </div>
           </li>
         </ol>
-      </section>
-    </div>
-    <div v-if="wedding.upcomingMovies.length" aria-hidden="true"
-         class="h-12 border-y border-line bg-paper sm:h-16"></div>
-    <div class="programme-wallpaper">
-      <section v-if="wedding.upcomingMovies.length" id="prossimamente"
-               class="mx-auto max-w-6xl px-6 pt-12 pb-12 sm:px-12 sm:pt-16 sm:pb-16" aria-labelledby="upcoming-title">
-        <div class="mobile-wallpaper-heading mobile-wallpaper-heading-upcoming mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div><p :class="label" class="mb-5">02 / Le prossime uscite</p>
-            <h2 id="upcoming-title" class="font-serif text-4xl tracking-tight sm:text-5xl">Prossimamente</h2></div>
-          <p class="max-w-xs text-sm leading-7 text-ink/65">Grandi emozioni, due protagonisti.<br>Il nostro cinema
-            continua.</p>
-        </div>
-        <UpcomingMovies :movies="wedding.upcomingMovies"/>
-      </section>
-    </div>
-    <section id="informazioni" class="border-y border-line">
-      <div
-          class="mx-auto grid max-w-6xl gap-12 px-6 py-24 sm:px-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:gap-12 lg:gap-24">
-        <div><p :class="label" class="mb-5">03 / Per organizzarsi</p>
-          <h2 class="font-serif text-5xl leading-tight tracking-tight">Le cose<br>da sapere.</h2>
-          <p class="mt-7 max-w-xs text-sm leading-7 text-ink/65">Raccoglieremo qui le informazioni pratiche, così avrete
-            tutto a portata di mano.</p></div>
-        <div class="space-y-9">
-          <article class="border-b border-line pb-9"><h3 class="font-serif text-2xl">Come arrivare</h3>
-            <p class="mt-4 text-sm leading-7 text-ink/65">
-              {{ wedding.travel || 'Presto qui troverete indicazioni, parcheggi e consigli per raggiungerci.' }}</p>
-          </article>
-          <article><h3 class="font-serif text-2xl">Dove fermarsi</h3>
-            <p class="mt-4 text-sm leading-7 text-ink/65">{{
-                wedding.accommodation || 'Venite da lontano? Aggiungeremo qualche suggerimento per dormire in zona.'
-              }}</p></article>
-        </div>
+        <Keepsake kind="dice" label="Il dado" story="Una partita dopo cena? Scegliete il gioco da tavolo, noi tiriamo i dadi."/>
       </div>
     </section>
-    <section id="domande" class="programme-wallpaper faq-section sm:px-12 sm:pt-24">
-      <div class="cinema-board mx-auto max-w-4xl">
-        <header class="cinema-board-header">
-          <p class="cinema-eyebrow">04 / Prima di entrare in sala</p>
-          <h2>F.A.Q</h2>
-          <div class="marquee-stars" aria-hidden="true">★ ★ ★</div>
-        </header>
-        <div class="board-columns" aria-hidden="true"><span>Sala</span><span>Le vostre domande</span><span
-            class="listing-desktop-heading">Orario</span><span class="listing-desktop-heading">Posti liberi</span>
+    <section id="domande" class="page">
+      <p class="eyebrow">FAQ</p>
+      <h2>Domande frequenti</h2>
+      <details v-for="(faq, index) in faqs" :key="faq.question">
+        <summary>{{ faq.question }}</summary>
+        <p class="relative pr-12">
+          <Sprout v-if="index === 2" stop="alps" class="right-0 bottom-0 -rotate-12"/>
+          {{ faq.deadline && wedding.rsvpDeadline ? 'Entro il ' + wedding.rsvpDeadline : faq.answer }}</p>
+      </details>
+      <details v-if="wedding.travel"><summary>Come arrivare?</summary><p>{{ wedding.travel }}</p></details>
+      <details v-if="wedding.accommodation"><summary>Dove dormire?</summary><p>{{ wedding.accommodation }}</p></details>
+    </section>
+    <section id="regalo" class="bg-panel">
+      <div class="page">
+        <div class="relative mx-auto w-fit">
+          <Sprout stop="degree" class="-right-6 -top-2 rotate-12"/>
+          <Keepsake kind="soot" label="Un piccolo Susuwatari" story="Una pallina di fuliggine scappata dal mondo di Ghibli, pronta a partire con noi."/>
         </div>
-        <div class="cinema-listings">
-          <details v-for="(faq, index) in faqs" :id="faq.id" :key="faq.id" name="cinema-faq" class="cinema-listing">
-            <summary>
-              <span class="listing-number" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
-              <span class="listing-title">
-                {{ faq.question }}
-                <span v-if="faq.subtitle" class="listing-subtitle">{{ faq.subtitle }}</span>
-              </span>
-              <span class="listing-showing" aria-hidden="true">
-                <span class="listing-showtime"><span class="listing-mobile-label">Ore </span>{{ faq.showtime }}</span>
-                <span class="listing-seats"><span class="seat-light"></span>{{ faq.seatsLeft }}<span
-                    class="listing-mobile-label"> posti liberi</span></span>
-              </span>
-              <span class="listing-action" aria-hidden="true">+</span>
-            </summary>
-            <div
-                class="listing-answer [&_a]:underline [&_a]:underline-offset-4 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
-                v-html="faq.answerHtml"></div>
-          </details>
+        <h2>{{ wedding.gift.title }}</h2>
+        <p>{{ wedding.gift.message }}</p>
+        <div v-if="wedding.gift.iban && wedding.gift.accountHolder" class="mt-6">
+          <p>Intestatario · {{ wedding.gift.accountHolder }}</p>
+          <label for="iban" class="eyebrow">IBAN</label>
+          <input id="iban" ref="ibanInput" class="block w-full text-center text-sm" readonly :value="wedding.gift.iban">
+          <p v-if="wedding.gift.reference">Causale · {{ wedding.gift.reference }}</p>
+          <button class="action" @click="copyGiftIban">Copia IBAN</button>
+          <p role="status">{{ giftCopyStatus }}</p>
         </div>
-      </div>
-      <div class="faq-banner">
-        <div class="mx-auto max-w-4xl px-6 py-6 sm:px-8">
-          <p class="board-scene-note">Orari e posti liberi sono dettagli di scena.</p>
-          <footer class="cinema-board-footer"><span>{{ wedding.names }} · La prima</span><a href="#presenza">Il tuo
-            biglietto ↗</a></footer>
-        </div>
+        <p v-else class="mt-4 text-sm">{{ wedding.gift.placeholder }}</p>
       </div>
     </section>
-    <section id="presenza" class="cinema-foyer flex items-center px-6 py-16 max-sm:min-h-0 sm:px-12 sm:py-28">
-      <div class="mx-auto grid w-full max-w-6xl items-start gap-6 sm:gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
-        <div><p class="text-[10px] uppercase tracking-[0.22em] text-[#f5f2e9]/70">05 / La biglietteria</p>
-          <h2 class="mt-3 font-serif text-5xl tracking-tight sm:mt-6 sm:text-7xl">Ci sarai?</h2>
-          <p class="mt-3 max-w-md text-sm leading-6 text-[#f5f2e9]/80 sm:mt-6 sm:leading-7">La compagnia è la parte più bella.<br>{{
-              wedding.rsvpDeadline ? `Conferma entro il ${wedding.rsvpDeadline}.` : 'Presto ti diremo entro quando confermare.'
-            }}</p>
-          <div class="mt-4 ticket-caption sm:mt-10"><span aria-hidden="true">✳</span><span class="font-serif text-xl italic">Questa prima è anche tua.</span>
-          </div>
-        </div>
-        <PresenceForm/>
-      </div>
+    <section id="presenza" class="page">
+      <p class="eyebrow">Conferma di partecipazione</p>
+      <h2>Ci sarai?</h2>
+      <p v-if="wedding.rsvpDeadline" class="mb-6">Rispondi entro il {{ wedding.rsvpDeadline }}.</p>
+      <PresenceForm/>
+      <a v-if="wedding.rsvpEmail" :href="'mailto:' + wedding.rsvpEmail" class="mt-4 inline-block underline">Scrivici via email</a>
     </section>
-    <section id="regalo" class="programme-wallpaper gift-wallpaper border-b border-line px-6 py-24 sm:px-12 sm:py-32"
-             aria-labelledby="gift-title">
-      <div class="gift-credits mx-auto max-w-3xl">
-        <p class="cinema-eyebrow">06 / Dopo i titoli di coda</p>
-        <div class="gift-stars" aria-hidden="true">★ ★ ★</div>
-        <h2 id="gift-title" class="font-serif text-4xl leading-tight tracking-tight sm:text-6xl">{{
-            wedding.gift.title
-          }}</h2>
-        <p class="mx-auto mt-7 max-w-lg text-sm leading-7 text-[#f5f2e9]/80">{{ wedding.gift.message }}</p>
-        <dl class="gift-cast">
-          <div>
-            <dt>Protagonisti</dt>
-            <dd>{{ wedding.names }}</dd>
-          </div>
-          <div>
-            <dt>Con la partecipazione straordinaria di</dt>
-            <dd>Tutti voi</dd>
-          </div>
-          <div>
-            <dt>Le prossime scene</dt>
-            <dd>Ancora tutte da vivere</dd>
-          </div>
-        </dl>
-        <div v-if="wedding.gift.iban && wedding.gift.accountHolder" class="gift-bank">
-          <p class="ticket-kicker mb-5">Un pensiero per il nostro seguito</p>
-          <dl class="space-y-5">
-            <div>
-              <dt class="gift-bank-label">Intestatario</dt>
-              <dd class="mt-1 text-sm">{{ wedding.gift.accountHolder }}</dd>
-            </div>
-            <div>
-              <dt><label for="gift-iban" class="gift-bank-label">IBAN</label></dt>
-              <dd><input id="gift-iban" ref="ibanInput" :value="wedding.gift.iban" readonly spellcheck="false"
-                         class="gift-iban"/></dd>
-            </div>
-            <div v-if="wedding.gift.reference">
-              <dt class="gift-bank-label">Causale</dt>
-              <dd class="mt-1 text-sm leading-6">{{ wedding.gift.reference }}</dd>
-            </div>
-          </dl>
-          <button type="button"
-                  class="mt-6 inline-flex min-h-12 items-center justify-center border border-[#697252] px-6 py-3 text-xs uppercase tracking-widest hover:bg-[#e0e2d2] focus-visible:outline-[#697252]"
-                  @click="copyGiftIban">Copia IBAN <span class="ml-3" aria-hidden="true">↗</span></button>
-          <p role="status" aria-live="polite" class="mt-3 text-sm leading-6">{{ giftCopyStatus }}</p>
-        </div>
-        <p v-else class="gift-placeholder">{{ wedding.gift.placeholder }}</p>
-        <p class="mt-10 font-serif text-2xl italic text-[#c0c7a8]">Il bello deve ancora venire.</p>
+    <footer class="border-t border-line py-8">
+      <p class="font-serif text-3xl italic">{{ wedding.names }}</p>
+      <div class="relative mx-auto w-fit">
+        <a href="#main" class="inline-flex min-h-11 items-center text-sm">Torna su ↑</a>
+        <Sprout stop="family" class="-right-11 top-1 -rotate-12"/>
       </div>
-    </section>
+    </footer>
   </main>
-  <footer class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-5 px-6 py-8 sm:px-12">
-    <p class="font-serif text-lg italic">{{ wedding.names }}</p>
-    <p class="text-[10px] uppercase tracking-[0.18em] text-olive">Ci vediamo in sala.</p>
-    <a href="#" class="inline-flex min-h-11 items-center text-xs text-olive">Torna su ↑</a>
-  </footer>
 </template>
