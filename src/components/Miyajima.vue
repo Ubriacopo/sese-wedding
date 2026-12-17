@@ -5,9 +5,9 @@ function random() {
   seed = seed * 16807 % 2147483647
   return seed / 2147483647
 }
-const waves = Array.from({ length: 270 }, () => ({
+const waves = Array.from({ length: 5 }, () => Array.from({ length: 54 }, () => ({
   x: random() * 1440, y: 269 + random() * 128, width: 4 + random() ** 3 * 94,
-}))
+})))
 const flowers = [[8,55],[60,102],[124,66],[186,41],[214,110],[278,80],[336,48],[364,93],[111,183],[30,229],[39,157],[172,136]]
   .flatMap(([x = 0, y = 0]) => Array.from({length: 9}, () =>
     `translate(${x + random()*74-37} ${y + random()*62-31}) rotate(${random()*90}) scale(${.35+random()*.72})`))
@@ -39,14 +39,24 @@ const flowers = [[8,55],[60,102],[124,66],[186,41],[214,110],[278,80],[336,48],[
       </g>
       <path fill="url(#sea)" d="M0 265H1440V400H0Z"/>
       <path fill="#427977" d="M0 194Q134 219 187 250L403 270H0M1440 214L1320 246L1100 270H1440"/>
-      <g stroke="white" opacity=".52">
-        <path v-for="(w,i) in waves" :key="i" :d="`M${w.x} ${w.y}h${w.width}`"/>
+      <g v-for="(layer, n) in waves" :key="n" class="ripples" stroke="white" opacity=".52"
+        :style="{ animationDelay: -n * 1.7 + 's', animationDuration: 3 + n * .55 + 's' }">
+        <path v-for="(w,i) in layer" :key="i" :d="`M${w.x} ${w.y}h${w.width}`"/>
       </g>
       <path filter="url(#grain)" opacity=".14" d="M0 0H1440V400H0Z"/>
     </svg>
     <svg class="gate" viewBox="0 0 440 400">
       <circle cx="300" cy="170" r="52" fill="#f49a81"/>
-      <path d="M280 184h87m-48 5h72M83 129q8-2 12 4q2-7 11-8m12-13q5 0 8 4q3-5 8-5m-88 47q10-2 14 5q4-8 12-8" fill="none" stroke="currentColor" opacity=".65" stroke-width="1.6"/>
+      <path d="M280 184h87m-48 5h72" stroke="currentColor" opacity=".65" stroke-width="1.6"/>
+      <g class="flock" fill="none" stroke="currentColor" stroke-linecap="round" opacity=".78" stroke-width="1.8">
+        <g v-for="(bird, i) in ['translate(95 133)', 'translate(126 110) scale(.74)', 'translate(60 161) scale(1.14)']"
+          :key="bird" :transform="bird">
+          <g class="glide" :style="{ '--lag': -i * .47 + 's' }">
+            <path class="wings" d="M-12 -4Q-4 -6 0 0Q3 -7 11 -7"/>
+            <path d="M-1 0h3"/>
+          </g>
+        </g>
+      </g>
       <g id="torii" fill="#c45c45">
         <g v-for="side in [-1,1]" :key="side" :transform="`translate(220 0) scale(${side} 1)`">
           <path d="M46 162h11l9 139H52Z"/>
@@ -59,8 +69,18 @@ const flowers = [[8,55],[60,102],[124,66],[186,41],[214,110],[278,80],[336,48],[
         <path fill="none" stroke="#eab277" d="M215 170h10v17h-10Z"/>
         <path fill="none" stroke="#714237" d="M170 199q50 29 100 0m-81 9v8m14-5v7m17-5v8m17-10v7m14-10v8"/>
       </g>
-      <use href="#torii" transform="translate(0 465) scale(1 -.55)" opacity=".23"/>
-      <path stroke="#fff4e3" stroke-width="2" d="M108 301h60m84 1h53m-165 9h52m32 9h80m-192 14h80m-25 13h116m-30 6h93m-240 14h68m-24 13h130"/>
+      <defs>
+        <use id="reflection" href="#torii" transform="translate(0 465) scale(1 -.55)"/>
+      </defs>
+      <svg v-for="n in 16" :key="n" :y="294 + n * 6" width="440" height="6"
+        :viewBox="'0 ' + (294 + n * 6) + ' 440 6'" overflow="hidden">
+        <use href="#reflection" class="shimmer" :opacity=".3 - n * .011"
+          :style="{ animationDelay: -n * .58 + 's', '--drift': (1 + n * .34) + 'px' }"/>
+      </svg>
+      <g stroke="#fff4e3" stroke-width="2">
+        <path class="ripples" d="M108 301h60m84 1h53M224 320h80M167 347h116M136 367h68"/>
+        <path class="ripples" style="animation-delay: -3s" d="M140 311h52M112 334h80M253 353h93M112 380h130"/>
+      </g>
     </svg>
     <svg v-for="side in ['left','right']" :key="side" :class="['branch',side]" viewBox="0 0 430 280">
       <defs v-if="side === 'left'">
@@ -69,16 +89,18 @@ const flowers = [[8,55],[60,102],[124,66],[186,41],[214,110],[278,80],[336,48],[
           <circle r="3" fill="#d78573"/>
         </g>
       </defs>
-      <path fill="#715657" d="M0 40L80 94L169 102L283 78L348 43L290 81L384 92L282 85L180 112L114 110L40 171L0 246V229L33 164L89 109L0 72Z"/>
-      <path fill="none" stroke="#715657" stroke-width="3" d="M54 85L124 66L196 38M145 105L108 193M164 109L182 147M226 99L261 128L309 118M56 155L12 145"/>
-      <use v-for="(f,i) in flowers" :key="i" href="#bloom" :transform="f" :color="['#ffd6d0','#f6b6b0','#ffefea','#f9c9bf'][i%4]"/>
+      <g class="bough">
+        <path fill="#715657" d="M0 40L80 94L169 102L283 78L348 43L290 81L384 92L282 85L180 112L114 110L40 171L0 246V229L33 164L89 109L0 72Z"/>
+        <path fill="none" stroke="#715657" stroke-width="3" d="M54 85L124 66L196 38M145 105L108 193M164 109L182 147M226 99L261 128L309 118M56 155L12 145"/>
+        <use v-for="(f,i) in flowers" :key="i" href="#bloom" :transform="f" :color="['#ffd6d0','#f6b6b0','#ffefea','#f9c9bf'][i%4]"/>
+      </g>
     </svg>
   </div>
 </template>
 
 <style scoped>
 .landscape { position: absolute; inset: auto 0 0; height: clamp(285px, 45svh, 42vw); overflow: hidden; pointer-events: none; }
-svg { position: absolute; }
+.landscape > svg { position: absolute; }
 .bay { mask-image: linear-gradient(transparent, black 27%); width: 100%; height: 100%; }
 .gate { height: 100%; left: 50%; transform: translateX(-50%); }
 .branch { width: min(32vw, 56vh); top: 2%; }
@@ -89,5 +111,38 @@ svg { position: absolute; }
   .landscape { height: clamp(280px, 40svh, 85vw); }
   .branch { width: 46%; left: -12%; }
   .right { left: auto; right: -17%; top: 6%; }
+}
+.branch { overflow: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  .flock { animation: flight 27s linear -6s infinite; }
+  .glide { animation: glide 5s ease-in-out var(--lag) infinite alternate; }
+  .wings { animation: flap 1.55s ease-in-out var(--lag) infinite; }
+  .ripples { animation: ripple 4s ease-in-out infinite alternate; }
+  .shimmer { animation: shimmer 2.4s ease-in-out infinite alternate; }
+  .bough { transform-origin: 0 25%; animation: sway 5s ease-in-out infinite alternate; }
+  .right .bough { animation-duration: 6s; animation-delay: -3s; }
+  @keyframes flight {
+    from { transform: translate(-150px, 12px); }
+    48% { transform: translate(120px, -36px); }
+    to { transform: translate(415px, -18px); }
+  }
+  @keyframes glide { to { transform: translateY(-10px) rotate(6deg); } }
+  @keyframes flap {
+    0%, 62%, 100% { transform: scaleY(1); }
+    30% { transform: scaleY(-.65); }
+  }
+  @keyframes ripple {
+    from { transform: translate(-10px, -1px); opacity: .3; }
+    to { transform: translate(10px, 1px); opacity: .82; }
+  }
+  @keyframes shimmer {
+    from { transform: translateX(calc(-1 * var(--drift))); }
+    to { transform: translateX(var(--drift)); }
+  }
+  @keyframes sway {
+    from { transform: rotate(-1.6deg); }
+    55% { transform: rotate(1deg); }
+    to { transform: rotate(2.4deg); }
+  }
 }
 </style>
